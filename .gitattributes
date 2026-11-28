@@ -1,0 +1,6 @@
+# Shell scripts, workflows and desktop entries keep LF everywhere, so bash and
+# dpkg read on Linux exactly what was written on Windows.
+*.sh      text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.desktop text eol=lf
