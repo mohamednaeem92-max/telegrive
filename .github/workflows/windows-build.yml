@@ -1,0 +1,141 @@
+name: Windows build
+
+# Builds the Windows zip and the Inno Setup installer on GitHub's Windows
+# runner and leaves them as downloadable artifacts. No admin rights and no
+# Visual Studio on your own machine: trigger it from the Actions tab or by
+# pushing a v* tag.
+#
+# Before the first run, add two repository secrets (Settings -> Secrets and
+# variables -> Actions), the same ones the Linux workflow uses:
+#
+#   TELEGRAM_API_ID     the api_id from https://my.telegram.org
+#   TELEGRAM_API_HASH   the api_hash beside it
+#
+# The credentials are compiled into the app, as they are in every Telegrive
+# build, so keep the repository private if you don't want the artifact's
+# api_hash shared.
+
+"on":
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-x64:
+    # Pinned rather than windows-latest: this image is the one that carries
+    # Visual Studio 2022 with the "Desktop development with C++" workload,
+    # which both Flutter's Windows target and TDLib need. windows-latest has
+    # the same tools today, so it works as a fallback if this image retires.
+    runs-on: windows-2022
+    # TDLib on a first, uncached run is the long pole; later runs hit the cache.
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write Telegram credentials
+        shell: pwsh
+        env:
+          API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          if (-not $env:API_ID -or -not $env:API_HASH) {
+            Write-Host '::error::Add TELEGRAM_API_ID and TELEGRAM_API_HASH to the repository secrets.'
+            exit 1
+          }
+          if ($env:API_ID -notmatch '^\d+$') {
+            Write-Host '::error::TELEGRAM_API_ID must be the numeric api_id from my.telegram.org.'
+            exit 1
+          }
+          # Built line by line rather than with a here-string, so the indentation
+          # of this YAML never ends up in the Dart source. ASCII keeps a byte
+          # order mark out of both files.
+          $dart = @(
+            '// ignore_for_file: file_names'
+            'abstract final class TelegramApi {'
+            "  static const int apiId = $env:API_ID;"
+            "  static const String apiHash = '$env:API_HASH';"
+            '}'
+          ) -join "`n"
+          Set-Content -Path lib/core/config/telegram_api.dart -Value $dart -Encoding ascii -NoNewline
+
+          $json = '{"TELEGRAM_API_ID":"' + $env:API_ID + '","TELEGRAM_API_HASH":"' + $env:API_HASH + '"}'
+          Set-Content -Path telegram_api.json -Value $json -Encoding ascii -NoNewline
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          # Keep in step with tool/build_linux.sh and the other platforms.
+          flutter-version: 3.47.4
+          channel: stable
+          cache: true
+
+      # Fails here, with the missing piece named, rather than halfway through a
+      # cmake configure.
+      - name: Check the Windows toolchain
+        shell: pwsh
+        run: |
+          foreach ($tool in 'git', 'cmake', 'perl') {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              throw "$tool is missing from the runner"
+            }
+          }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (-not (Test-Path $vswhere)) { throw 'vswhere is missing: Visual Studio 2022 is required' }
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio 2022 with the C++ tools is required' }
+          Write-Host "Visual Studio: $vs"
+          flutter --version
+
+      # TDLib takes tens of minutes to compile and changes only when its commit
+      # or OpenSSL does, so key the cache on both.
+      - name: Cache TDLib
+        id: tdlib
+        uses: actions/cache@v4
+        with:
+          path: windows/tdlib/windows-x64/tdjson.dll
+          key: tdlib-windows-x64-87d881071fe514936bb17029e96761141287d2be-openssl-3.5.9
+
+      - name: Build TDLib
+        if: steps.tdlib.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tool/build_tdlib_windows.ps1 -Arch x64
+
+      # Inno Setup 6, as Chocolatey packages it. ISCC is found by glob, so a
+      # later 7.x package lands on PATH just as well.
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Inno Setup*", "$env:ProgramFiles\Inno Setup*" `
+            -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { throw 'Inno Setup installed but ISCC.exe was not found' }
+          Write-Host "ISCC: $($iscc.FullName)"
+          # AppendAllText, not Out-File: no byte order mark on the runner's
+          # path file, which would break the first entry it reads.
+          [System.IO.File]::AppendAllText($env:GITHUB_PATH, $iscc.DirectoryName + [Environment]::NewLine)
+
+      - name: Build the app and the installer
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tool/build_windows.ps1 -Arch x64 --dart-define-from-file=telegram_api.json
+
+      - name: Show outputs
+        shell: pwsh
+        run: Get-ChildItem build/windows-release | Format-Table Name, Length, LastWriteTime
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telegrive-windows-x64
+          if-no-files-found: error
+          path: |
+            build/windows-release/*.zip
+            build/windows-release/*-setup.exe
+            build/windows-release/SHA256SUMS-windows-x64.txt

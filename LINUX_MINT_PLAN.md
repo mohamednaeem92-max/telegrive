@@ -262,6 +262,10 @@ requires a driver install and admin rights.
 This is the only route that builds the app *without* a Linux machine in front of
 you, and its 16 GB runner is the reason it succeeds where 7.7 GB would not.
 
+The same route builds the Windows `.exe`: `.github/workflows/windows-build.yml`
+runs `tool/build_windows.ps1` on `windows-2022`, which has Visual Studio 2022 with
+the C++ workload that this machine cannot install. See `WINDOWS_BUILD.md`.
+
 ### Route B — the Mint machine (the original answer)
 
 Unchanged: run sections 1–6 on Mint. Fastest overall, no policy friction,
