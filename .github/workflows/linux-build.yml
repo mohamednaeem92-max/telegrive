@@ -1,0 +1,88 @@
+name: Linux build
+
+# Builds the .deb, AppImage and tar.gz for Linux on GitHub's Ubuntu runner and
+# leaves them as downloadable artifacts. No admin rights and no local Linux
+# needed: trigger it from the Actions tab or by pushing a v* tag.
+#
+# Before the first run, add two repository secrets (Settings -> Secrets and
+# variables -> Actions):
+#
+#   TELEGRAM_API_ID     the api_id from https://my.telegram.org
+#   TELEGRAM_API_HASH   the api_hash beside it
+#
+# The credentials are compiled into the app, as they are in every Telegrive
+# build, so keep the fork private if you don't want the artifact's api_hash
+# shared.
+
+"on":
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-x64:
+    runs-on: ubuntu-22.04
+    # TDLib on a first, uncached run is the long pole; later runs hit the cache.
+    timeout-minutes: 300
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write Telegram credentials
+        env:
+          API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          if [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
+            echo "::error::Add TELEGRAM_API_ID and TELEGRAM_API_HASH to the repository secrets."
+            exit 1
+          fi
+          cat > lib/core/config/telegram_api.dart <<EOF
+          // ignore_for_file: file_names
+          abstract final class TelegramApi {
+            static const int apiId = $API_ID;
+            static const String apiHash = '$API_HASH';
+          }
+          EOF
+          printf '{"TELEGRAM_API_ID":"%s","TELEGRAM_API_HASH":"%s"}\n' \
+            "$API_ID" "$API_HASH" > telegram_api.json
+
+      # TDLib takes tens of minutes to compile and changes only when its commit
+      # or OpenSSL does, so key the cache on both.
+      - name: Cache TDLib
+        id: tdlib
+        uses: actions/cache@v4
+        with:
+          path: linux/tdlib/linux-x64/libtdjson.so
+          key: tdlib-x64-87d881071fe514936bb17029e96761141287d2be-openssl-3.5.9
+
+      - name: Build TDLib
+        if: steps.tdlib.outputs.cache-hit != 'true'
+        run: tool/build_tdlib_linux.sh x64
+
+      - name: Build app
+        run: tool/build_linux.sh x64 --dart-define-from-file=telegram_api.json
+
+      - name: Package .deb
+        run: tool/build_deb_linux.sh x64
+
+      - name: Show outputs
+        run: ls -lh build/linux-release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telegrive-linux-x64
+          if-no-files-found: error
+          path: |
+            build/linux-release/*.deb
+            build/linux-release/*.AppImage
+            build/linux-release/*.tar.gz
+            build/linux-release/SHA256SUMS-*
