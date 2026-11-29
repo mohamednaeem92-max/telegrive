@@ -60,7 +60,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
   ca-certificates curl git unzip xz-utils zip file rsync \
-  clang cmake ninja-build pkg-config libstdc++-12-dev \
+  build-essential clang cmake ninja-build pkg-config libstdc++-12-dev \
   libgtk-3-dev liblzma-dev libsecret-1-dev libayatana-appindicator3-dev \
   libmpv-dev libepoxy-dev > /dev/null
 
