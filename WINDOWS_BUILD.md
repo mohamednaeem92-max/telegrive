@@ -34,7 +34,10 @@ to package a build missing any of them.
 3. Actions → **Windows build** → *Run workflow*.
 4. First run compiles TDLib from source (~20–40 min); it is cached on the TDLib
    commit plus OpenSSL version, so later runs skip it and take ~10 minutes.
-5. Download `telegrive-windows-x64` from the run summary.
+5. The run also launches the built exe on the runner and uploads
+   `telegrive-windows-smoke` with a log and screenshot. Check that its result is
+   `PASS` before trusting the build.
+6. Download `telegrive-windows-x64` from the run summary.
 
 ## 3. Install and run
 

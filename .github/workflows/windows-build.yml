@@ -142,3 +142,44 @@ jobs:
             build/windows-release/*.zip
             build/windows-release/*-setup.exe
             build/windows-release/SHA256SUMS-windows-x64.txt
+
+  # Actually launch the built exe on a real Windows desktop. This catches the
+  # failures a compile cannot: a missing DLL beside the exe, a broken Flutter
+  # engine, or TDLib failing to initialise.
+  smoke-test:
+    name: Smoke-test the exe
+    needs: windows-x64
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the built artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: telegrive-windows-x64
+          path: artifact
+
+      - name: Launch Telegrive and capture proof
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path artifact -Filter '*.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'No zip found in the artifact' }
+          Expand-Archive -Path $zip.FullName -DestinationPath app -Force
+          $exe = Get-ChildItem -Path app -Recurse -Filter 'Telegrive.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'Telegrive.exe not found in the zip' }
+          $output = & tool/smoke_windows.ps1 -Exe $exe.FullName -Seconds 60 `
+            -Screenshot telegrive-window.png 2>&1
+          $code = $LASTEXITCODE
+          $output | Tee-Object -FilePath smoke.log
+          if ($code -ne 0) { exit $code }
+
+      - name: Upload smoke-test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegrive-windows-smoke
+          if-no-files-found: ignore
+          path: |
+            smoke.log
+            telegrive-window.png
