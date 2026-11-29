@@ -253,7 +253,8 @@ requires a driver install and admin rights.
 2. Copy `tool/build_deb_linux.sh` and `.github/workflows/linux-build.yml` into
    the fork and commit.
 3. Add repository secrets `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`
-   (Settings → Secrets and variables → Actions).
+   (Settings → Secrets and variables → Actions). `API_ID` and `API_HASH` are
+   accepted as aliases.
 4. Actions → *Linux build* → **Run workflow**.
 5. First run: TDLib compiles (~40–70 min) and is cached by TDLib/OpenSSL
    commit. Later runs are ~10 minutes.

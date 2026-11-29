@@ -29,7 +29,8 @@ to package a build missing any of them.
    matters: the credentials are compiled into the binary, so the artifact
    contains your `api_hash`.
 2. Settings → Secrets and variables → Actions → add `TELEGRAM_API_ID` and
-   `TELEGRAM_API_HASH` (same pair as the Linux workflow).
+   `TELEGRAM_API_HASH` (same pair as the Linux workflow). The shorter names
+   `API_ID` and `API_HASH` are accepted as aliases.
 3. Actions → **Windows build** → *Run workflow*.
 4. First run compiles TDLib from source (~20–40 min); it is cached on the TDLib
    commit plus OpenSSL version, so later runs skip it and take ~10 minutes.

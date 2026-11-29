@@ -10,6 +10,9 @@ name: Linux build
 #   TELEGRAM_API_ID     the api_id from https://my.telegram.org
 #   TELEGRAM_API_HASH   the api_hash beside it
 #
+# The shorter names API_ID and API_HASH are accepted as aliases, so secrets
+# created under either naming scheme work without re-entering the values.
+#
 # The credentials are compiled into the app, as they are in every Telegrive
 # build, so keep the fork private if you don't want the artifact's api_hash
 # shared.
@@ -38,11 +41,11 @@ jobs:
 
       - name: Write Telegram credentials
         env:
-          API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          API_ID: ${{ secrets.TELEGRAM_API_ID || secrets.API_ID }}
+          API_HASH: ${{ secrets.TELEGRAM_API_HASH || secrets.API_HASH }}
         run: |
           if [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
-            echo "::error::Add TELEGRAM_API_ID and TELEGRAM_API_HASH to the repository secrets."
+            echo "::error::Add TELEGRAM_API_ID and TELEGRAM_API_HASH (or API_ID and API_HASH) to the repository secrets."
             exit 1
           fi
           cat > lib/core/config/telegram_api.dart <<EOF
