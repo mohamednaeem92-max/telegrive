@@ -54,6 +54,28 @@ your files stay in Telegram.
 
 On a new phone, sign in the same way and your whole drive comes back.
 
+### Linux Mint
+
+This repository includes a Flutter Linux desktop app and packaging scripts for
+Linux Mint. To build and install a personal x64 `.deb` on Mint 22.x, follow the
+[Linux Mint build runbook](LINUX_MINT_PLAN.md). It covers the required Telegram
+API credentials, TDLib build, app build, package installation, and
+troubleshooting.
+
+The app needs your own Telegram API ID and hash from
+[my.telegram.org](https://my.telegram.org). Keep the repository private if you
+build with your credentials. The existing Linux build workflow can produce a
+`.deb`, AppImage, and `.tar.gz` artifact from GitHub Actions after you add the
+`TELEGRAM_API_ID` and `TELEGRAM_API_HASH` repository secrets and run **Actions
+→ Linux build**. Download the `.deb` artifact and install it on Mint with:
+
+```bash
+sudo apt install ./telegrive_1.2.2_amd64.deb
+```
+
+The package keeps app data in your home directory; removing it with `sudo apt
+remove telegrive` does not delete your Telegram files or local app data.
+
 ## Good to know
 
 - **Your files are in a channel called Telegrive.** You can open it in
