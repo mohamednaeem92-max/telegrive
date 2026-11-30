@@ -15,6 +15,8 @@ enum AppPhase {
   welcome('/welcome'),
   phone('/sign-in/phone'),
   code('/sign-in/code'),
+  email('/sign-in/email'),
+  emailCode('/sign-in/email-code'),
   password('/sign-in/password'),
   qr('/sign-in/qr'),
   unsupported('/sign-in/unsupported'),
@@ -85,11 +87,13 @@ final appPhaseProvider = Provider<AppPhase>((ref) {
       return ui.editingPhone ? AppPhase.phone : AppPhase.qr;
     case td.AuthorizationStateWaitCode():
       return ui.editingPhone ? AppPhase.phone : AppPhase.code;
+    case td.AuthorizationStateWaitEmailAddress():
+      return AppPhase.email;
+    case td.AuthorizationStateWaitEmailCode():
+      return AppPhase.emailCode;
     case td.AuthorizationStateWaitPassword():
       return AppPhase.password;
-    case td.AuthorizationStateWaitRegistration() ||
-        td.AuthorizationStateWaitEmailAddress() ||
-        td.AuthorizationStateWaitEmailCode():
+    case td.AuthorizationStateWaitRegistration():
       return AppPhase.unsupported;
     case td.AuthorizationStateReady():
       final session = ref.watch(driveSessionProvider);

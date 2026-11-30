@@ -170,6 +170,31 @@ class AuthController extends Notifier<AuthUiState> {
   Future<void> resendCode() =>
       _client.send<td.Ok>(const td.ResendAuthenticationCode());
 
+  /// The address Telegram asked for when the account signs in with an email
+  /// address. Kept so the field is filled next time.
+  Future<void> submitEmailAddress(String email) async {
+    final address = email.trim();
+    await _client.send<td.Ok>(
+      td.SetAuthenticationEmailAddress(emailAddress: address),
+    );
+    await _prefs.setTelegramLoginEmail(address);
+  }
+
+  Future<void> submitEmailCode(String code) => _client.send<td.Ok>(
+    td.CheckAuthenticationEmailCode(
+      code: td.EmailAddressAuthenticationCode(code: code.trim()),
+    ),
+  );
+
+  Future<void> resendEmailCode() =>
+      _client.send<td.Ok>(const td.ResendAuthenticationCode());
+
+  /// Drops the login email Telegram is waiting on, so the account can be
+  /// signed in with its phone number instead. Only offered when TDLib says
+  /// the address can be reset.
+  Future<void> resetEmailAddress() =>
+      _client.send<td.Ok>(const td.ResetAuthenticationEmailAddress());
+
   Future<void> submitPassword(String password) =>
       _client.send<td.Ok>(td.CheckAuthenticationPassword(password: password));
 

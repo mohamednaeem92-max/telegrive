@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../core/files/file_kind.dart';
 import '../core/platform/app_platform.dart';
 import '../features/auth/presentation/code_screen.dart';
+import '../features/auth/presentation/email_code_screen.dart';
+import '../features/auth/presentation/email_screen.dart';
 import '../features/auth/presentation/password_screen.dart';
 import '../features/auth/presentation/phone_screen.dart';
 import '../features/auth/presentation/qr_screen.dart';
@@ -74,6 +76,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       _gate(AppPhase.welcome, const WelcomeScreen()),
       _gate(AppPhase.phone, const PhoneScreen()),
       _gate(AppPhase.code, const CodeScreen()),
+      _gate(AppPhase.email, const EmailScreen()),
+      _gate(AppPhase.emailCode, const EmailCodeScreen()),
       _gate(AppPhase.password, const PasswordScreen()),
       _gate(AppPhase.qr, const QrScreen()),
       _gate(AppPhase.unsupported, const UnsupportedAuthScreen()),

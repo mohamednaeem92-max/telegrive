@@ -1,0 +1,103 @@
+name: Android build
+
+# Builds an arm64-v8a APK on GitHub's Ubuntu runner and leaves it as a
+# downloadable artifact. Trigger it from the Actions tab or by pushing a
+# v* tag.
+#
+# The API credentials are only the defaults the first screen offers; the
+# person can replace them in the app, so the secrets are optional here.
+
+"on":
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-22.04
+    # TDLib on a first, uncached run is the long pole; later runs hit the cache.
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write Telegram credential defaults
+        env:
+          API_ID: ${{ secrets.TELEGRAM_API_ID || secrets.API_ID }}
+          API_HASH: ${{ secrets.TELEGRAM_API_HASH || secrets.API_HASH }}
+        run: |
+          api_id="${API_ID:-0}"
+          api_hash="${API_HASH:-}"
+          cat > lib/core/config/telegram_api.dart <<EOF
+          // ignore_for_file: file_names
+          abstract final class TelegramApi {
+            static const int apiId = $api_id;
+            static const String apiHash = '$api_hash';
+          }
+          EOF
+
+      # TDLib takes tens of minutes to compile and changes only when its commit
+      # or OpenSSL does, so key the cache on both.
+      - name: Cache TDLib
+        id: tdlib
+        uses: actions/cache@v4
+        with:
+          path: android/app/src/main/jniLibs/arm64-v8a/libtdjson.so
+          key: tdlib-android-arm64-87d881071fe514936bb17029e96761141287d2be-openssl-3.5.9
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          # Keep in step with tool/build_linux.sh and the other platforms.
+          flutter-version: 3.47.4
+          channel: stable
+          cache: true
+
+      - name: Install build tools and NDK
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gperf cmake ninja-build
+          sdkmanager="$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "ndk;28.2.13676358" > /dev/null
+
+      - name: Build TDLib (arm64-v8a)
+        if: steps.tdlib.outputs.cache-hit != 'true'
+        env:
+          TD_ABIS: arm64-v8a
+        run: tool/build_tdlib_android.sh
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build APK
+        env:
+          TELEGRIVE_ABIS: arm64-v8a
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Name the APK
+        run: |
+          version="$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)"
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "build/app/outputs/flutter-apk/telegrive-$version-arm64-v8a.apk"
+          ls -lh build/app/outputs/flutter-apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telegrive-android-arm64
+          if-no-files-found: error
+          path: build/app/outputs/flutter-apk/telegrive-*-arm64-v8a.apk

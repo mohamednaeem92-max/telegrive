@@ -8,8 +8,10 @@ import 'package:handy_tdlib/api.dart' as td;
 import 'package:handy_tdlib/handy_tdlib.dart' show TdPlugin;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/config/api_credentials.dart';
 import '../../core/config/app_config.dart';
 import '../../core/platform/app_platform.dart';
+import 'api_credentials_store.dart';
 import 'device_info.dart';
 import 'instance_lock.dart';
 import 'secure_store.dart';
@@ -50,13 +52,21 @@ class TdBusy implements Exception {
 /// The app's client asks a background job holding it to hand over, and the
 /// job's client ([TdRole.worker]) gives up when the app holds it.
 class TelegramClient {
-  TelegramClient(this._secureStore, {this.role = TdRole.app}) {
+  TelegramClient(
+    this._secureStore, {
+    this.role = TdRole.app,
+    this.credentials,
+  }) {
     _receiver = TdReceiver(onPayload: _handlePayload);
   }
 
   final SecureStore _secureStore;
   late final TdReceiver _receiver;
   final TdRole role;
+
+  /// The credentials the person confirmed, or null until they have. A build
+  /// without them does not start TDLib; the first screen asks for them.
+  final ApiCredentials? credentials;
 
   /// TDLib's folder in app support, once [start] has found it.
   Directory? _root;
@@ -467,6 +477,14 @@ class TelegramClient {
   }
 
   Future<void> _configure() async {
+    // The person's own credentials when they confirmed some, otherwise the
+    // ones this build carries.
+    final apiId = credentials?.apiId ?? AppConfig.telegramApiId;
+    final apiHash = credentials?.apiHash ?? AppConfig.telegramApiHash;
+    if (apiId <= 0 || apiHash.trim().isEmpty) {
+      fatalError.value = 'Enter your Telegram API ID and API hash to continue.';
+      return;
+    }
     final root = await getApplicationSupportDirectory();
     final databaseDir = Directory('${root.path}/tdlib/db');
     // Files TDLib downloads are a cache, which Windows keeps out of the
@@ -502,8 +520,8 @@ class TelegramClient {
       useChatInfoDatabase: true,
       useMessageDatabase: true,
       useSecretChats: false,
-      apiId: AppConfig.telegramApiId,
-      apiHash: AppConfig.telegramApiHash,
+      apiId: apiId,
+      apiHash: apiHash,
       systemLanguageCode: Platform.localeName.split(RegExp('[_.-]')).first,
       deviceModel: device.model,
       systemVersion: device.system,
@@ -629,6 +647,7 @@ final telegramClientProvider = Provider<TelegramClient>((ref) {
   final client = TelegramClient(
     ref.watch(secureStoreProvider),
     role: ref.watch(tdRoleProvider),
+    credentials: ref.watch(apiCredentialsProvider),
   );
   ref.onDispose(client.dispose);
   return client;

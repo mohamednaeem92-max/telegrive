@@ -20,6 +20,7 @@ import 'infrastructure/notifications/app_notifications.dart';
 import 'infrastructure/storage/device_profile.dart';
 import 'infrastructure/storage/device_storage.dart';
 import 'infrastructure/storage/preferences.dart';
+import 'infrastructure/telegram/api_credentials_store.dart';
 import 'infrastructure/telegram/instance_lock.dart';
 import 'infrastructure/telegram/telegram_client.dart';
 
@@ -74,13 +75,17 @@ Future<void> main(List<String> args) async {
   FlutterForegroundTask.initCommunicationPort();
 
   // Start TDLib while the first frame renders; the splash screen, or Home
-  // for a drive this phone knows, shows any failure with a retry.
-  unawaited(
-    container.read(telegramClientProvider).start().then<void>(
-      (_) {},
-      onError: (Object e) => debugPrint('[main] TDLib failed to start: $e'),
-    ),
-  );
+  // for a drive this phone knows, shows any failure with a retry. With no
+  // credentials kept yet, the splash asks for them first and starts TDLib
+  // once they are saved.
+  if (container.read(apiCredentialsProvider) != null) {
+    unawaited(
+      container.read(telegramClientProvider).start().then<void>(
+        (_) {},
+        onError: (Object e) => debugPrint('[main] TDLib failed to start: $e'),
+      ),
+    );
+  }
 
   runApp(UncontrolledProviderScope(container: container, child: const TelegriveApp()));
 

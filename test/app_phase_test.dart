@@ -242,6 +242,26 @@ void main() {
     expect(container.read(appPhaseProvider), AppPhase.phone);
   });
 
+  test('an account signing in by email has screens for both steps', () async {
+    final (container, _, _, _) = await start({});
+
+    await emit(const td.AuthorizationStateWaitEmailAddress(
+      allowAppleId: false,
+      allowGoogleId: false,
+    ));
+    expect(container.read(appPhaseProvider), AppPhase.email);
+
+    await emit(const td.AuthorizationStateWaitEmailCode(
+      allowAppleId: false,
+      allowGoogleId: false,
+      codeInfo: td.EmailAddressAuthenticationCodeInfo(
+        emailAddressPattern: 'd***@example.com',
+        length: 6,
+      ),
+    ));
+    expect(container.read(appPhaseProvider), AppPhase.emailCode);
+  });
+
   group('on a computer', () {
     setUp(() => AppPlatform.debugDesktop = true);
     tearDown(() => AppPlatform.debugDesktop = false);

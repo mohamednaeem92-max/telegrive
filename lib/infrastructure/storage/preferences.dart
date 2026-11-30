@@ -51,6 +51,22 @@ class Preferences {
   Future<void> setDownloadFolder(String? path) =>
       path == null ? _prefs.remove('download_folder') : _prefs.setString('download_folder', path);
 
+  /// The Telegram API credentials this device uses, once the person has
+  /// confirmed them. They belong to the app rather than the account, so a
+  /// sign-out keeps them.
+  int? get telegramApiId => _prefs.getInt('telegram_api_id');
+  String? get telegramApiHash => _prefs.getString('telegram_api_hash');
+  Future<void> setTelegramApi(int apiId, String apiHash) async {
+    await _prefs.setInt('telegram_api_id', apiId);
+    await _prefs.setString('telegram_api_hash', apiHash);
+  }
+
+  /// The email last used for Telegram's email code, to fill the field next
+  /// time. Only a hint: the code goes to whatever address is submitted.
+  String? get telegramLoginEmail => _prefs.getString('telegram_login_email');
+  Future<void> setTelegramLoginEmail(String email) =>
+      _prefs.setString('telegram_login_email', email);
+
   /// Whether closing the window on a computer leaves Telegrive running in
   /// the menu bar or tray. On until switched off.
   bool get keepRunning => _prefs.getBool('keep_running') ?? true;

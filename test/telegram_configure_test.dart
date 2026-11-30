@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:handy_tdlib/api.dart' as td;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:telegrive/core/config/api_credentials.dart';
 import 'package:telegrive/infrastructure/telegram/secure_store.dart';
 import 'package:telegrive/infrastructure/telegram/td_ownership.dart';
 import 'package:telegrive/infrastructure/telegram/telegram_client.dart';
@@ -63,8 +64,15 @@ class _FailingStorage extends FlutterSecureStorage {
 
 /// TDLib turning down its parameters with [refusal], or taking them when
 /// there is none.
+const _testCredentials = ApiCredentials(apiId: 123456, apiHash: 'test-hash');
+
 class _Client extends TelegramClient {
-  _Client(super.keys, {super.role, this.refusal});
+  _Client(
+    super.keys, {
+    super.role,
+    super.credentials = _testCredentials,
+    this.refusal,
+  });
 
   final TelegramException? refusal;
   int parametersSent = 0;
@@ -184,7 +192,7 @@ void main() {
   test('a start that fails lets go of TDLib, so trying again finds it free', () async {
     // The TDLib library is Android's, so on the host loading it fails after
     // ownership was taken.
-    final client = TelegramClient(_Keys('key'));
+    final client = TelegramClient(_Keys('key'), credentials: _testCredentials);
     addTearDown(client.dispose);
     final root = Directory('${support.path}/tdlib');
 
@@ -214,7 +222,7 @@ void main() {
 
   test('a keystore that won\'t keep a new key says so, rather than leave the splash waiting', () async {
     final keys = _Keys(null, broken: true);
-    final client = _Client(keys);
+    final client = _Client(keys, credentials: _testCredentials);
     addTearDown(client.dispose);
 
     await client.configure();
